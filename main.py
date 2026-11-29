@@ -2,11 +2,15 @@ import requests
 import socket
 import ssl
 import time
+import html
+from datetime import datetime
+
 from urllib.parse import urlparse
 
 ONE_YEAR = 31536000
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2, "Info":3}
 SESSION_HINTS = ["sess", "sid", "token", "auth"]
+SEVERITY_COLORS = {"High": "#c0392b", "Medium": "#e67e22", "Low": "#f1c40f", "Info": "#3498db"}
 
 HEADER_RULES = {
     "Strict-Transport-Security": {
@@ -231,6 +235,52 @@ def check_tls(url):
         "No action needed.",
     ))
     return findings
+def generate_report(url, findings, filename):
+    scan_time = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    counts = {"High": 0, "Medium": 0, "Low": 0, "Info": 0}
+    for f in findings:
+        counts[f["severity"]] += 1
+
+    parts = []
+    parts.append("<html><head><meta charset='utf-8'><title>Sentinel report</title>")
+    parts.append("<style>body{font-family:sans-serif;max-width:800px;margin:30px auto;padding:0 15px}")
+    parts.append(".finding{background:#f7f7f7;padding:10px 15px;margin:15px 0}</style></head><body>")
+    parts.append("<h1>Sentinel security report</h1>")
+    parts.append("<p><b>Target:</b> " + html.escape(url) + "<br>")
+    parts.append("<b>Scanned:</b> " + scan_time + "</p>")
+    parts.append("<h2>Summary</h2>")
+    parts.append("<p>" + str(counts["High"]) + " High, " + str(counts["Medium"]) + " Medium, "
+                 + str(counts["Low"]) + " Low, " + str(counts["Info"]) + " Info</p>")
+    parts.append("<h2>Findings</h2>")
+
+    if not findings:
+        parts.append("<p>No findings.</p>")
+
+    for f in findings:
+        color = SEVERITY_COLORS[f["severity"]]
+        parts.append("<div class='finding' style='border-left:6px solid " + color + "'>")
+        parts.append("<h3>[" + html.escape(f["severity"]) + "] " + html.escape(f["issue"]) + "</h3>")
+        parts.append("<p><b>Evidence:</b> " + html.escape(f["evidence"]) + "</p>")
+        parts.append("<p><b>Impact:</b> " + html.escape(f["impact"]) + "</p>")
+        parts.append("<p><b>Fix:</b> " + html.escape(f["fix"]) + "</p>")
+        parts.append("</div>")
+
+    parts.append("<h2>Method and limits</h2><ul>")
+    parts.append("<li>Only one address was scanned, and only with read-only requests like a browser makes.</li>")
+    parts.append("<li>A missing header is a weakness in configuration, not proof that the site can be attacked.</li>")
+    parts.append("<li>Severity levels are Sentinel's own rules, not an official standard.</li>")
+    parts.append("<li>This is not a full security audit.</li></ul></body></html>")
+
+    with open(filename, "w", encoding="utf-8") as file:
+        file.write("\n".join(parts))
+
+def save_report(url, findings):
+    hostname = urlparse(url).hostname
+    filename = "report_" + hostname + ".html"
+    generate_report(url, findings, filename)
+    print()
+    print("Report saved to", filename)
 
 
 def print_findings(findings):
@@ -253,6 +303,7 @@ def run_scan(url):
             findings = check_tls(url)
             findings.sort(key=severity_rank)
             print_findings(findings)
+            save_report(url, findings) 
         return
 
     print("Status code:", response.status_code)
@@ -265,6 +316,7 @@ def run_scan(url):
     findings += check_tls(response.url)
     findings.sort(key=severity_rank)
     print_findings(findings)
+    save_report(response.url, findings)       
 
 def validate_url(raw):
     raw=raw.strip()

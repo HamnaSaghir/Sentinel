@@ -1,0 +1,26 @@
+<html><head><meta charset='utf-8'><title>Sentinel report</title>
+<style>body{font-family:sans-serif;max-width:800px;margin:30px auto;padding:0 15px}
+.finding{background:#f7f7f7;padding:10px 15px;margin:15px 0}</style></head><body>
+<h1>Sentinel security report</h1>
+<p><b>Target:</b> https://github.com/<br>
+<b>Scanned:</b> 2026-11-29 19:00</p>
+<h2>Summary</h2>
+<p>0 High, 0 Medium, 1 Low, 1 Info</p>
+<h2>Findings</h2>
+<div class='finding' style='border-left:6px solid #f1c40f'>
+<h3>[Low] Cookie &#x27;_octo&#x27; has no HttpOnly flag</h3>
+<p><b>Evidence:</b> The Set-Cookie line for &#x27;_octo&#x27; did not include HttpOnly.</p>
+<p><b>Impact:</b> If the site has an XSS bug, a script could read this cookie.</p>
+<p><b>Fix:</b> Add the HttpOnly attribute to this cookie.</p>
+</div>
+<div class='finding' style='border-left:6px solid #3498db'>
+<h3>[Info] TLS summary</h3>
+<p><b>Evidence:</b> Protocol: TLSv1.3. Issuer: Sectigo Limited. Expires in 59 days.</p>
+<p><b>Impact:</b> Information only.</p>
+<p><b>Fix:</b> No action needed.</p>
+</div>
+<h2>Method and limits</h2><ul>
+<li>Only one address was scanned, and only with read-only requests like a browser makes.</li>
+<li>A missing header is a weakness in configuration, not proof that the site can be attacked.</li>
+<li>Severity levels are Sentinel's own rules, not an official standard.</li>
+<li>This is not a full security audit.</li></ul></body></html>
