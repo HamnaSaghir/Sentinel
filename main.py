@@ -4,11 +4,10 @@ import ssl
 import time
 import html
 from datetime import datetime
-
 from urllib.parse import urlparse
 
 ONE_YEAR = 31536000
-SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2, "Info":3}
+SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2, "Info": 3}
 SESSION_HINTS = ["sess", "sid", "token", "auth"]
 SEVERITY_COLORS = {"High": "#c0392b", "Medium": "#e67e22", "Low": "#f1c40f", "Info": "#3498db"}
 
@@ -39,6 +38,10 @@ HEADER_RULES = {
         "fix": "Add: Referrer-Policy: strict-origin-when-cross-origin",
     },
 }
+
+
+# ---------- small helpers ----------
+
 def make_finding(issue, severity, evidence, impact, fix):
     return {
         "issue": issue,
@@ -48,8 +51,10 @@ def make_finding(issue, severity, evidence, impact, fix):
         "fix": fix,
     }
 
+
 def severity_rank(finding):
     return SEVERITY_ORDER[finding["severity"]]
+
 
 def fetch(url):
     try:
@@ -58,6 +63,10 @@ def fetch(url):
     except requests.exceptions.RequestException as e:
         print("Could not reach the site:", e)
         return None
+
+
+# ---------- header checks ----------
+
 def check_security_headers(headers):
     findings = []
     csp = headers.get("Content-Security-Policy")
@@ -74,6 +83,8 @@ def check_security_headers(headers):
             rule["fix"],
         ))
     return findings
+
+
 def check_hsts_quality(headers):
     value = headers.get("Strict-Transport-Security")
     if value is None:
@@ -106,11 +117,16 @@ def check_hsts_quality(headers):
         )]
 
     return []
+
+
+# ---------- cookie checks ----------
+
 def get_cookie_lines(response):
     try:
         return response.raw.headers.getlist("Set-Cookie")
     except AttributeError:
         return []
+
 
 def check_cookies(cookie_lines):
     findings = []
@@ -164,63 +180,68 @@ def check_cookies(cookie_lines):
                 "Add SameSite=Lax (or Strict) to this cookie.",
             ))
     return findings
-def get_tls_details(hostname,port):
+
+
+# ---------- TLS checks ----------
+
+def get_tls_details(hostname, port):
     context = ssl.create_default_context()
-    with socket.create_connection((hostname,port),timeout=10)as sock :
-        with context.wrap_socket(sock,server_hostname=hostname) as tls:
+    with socket.create_connection((hostname, port), timeout=10) as sock:
+        with context.wrap_socket(sock, server_hostname=hostname) as tls:
             return tls.getpeercert(), tls.version()
+
+
 def check_tls(url):
     parsed = urlparse(url)
-    if parsed.scheme!="https":
+    if parsed.scheme != "https":
         return [make_finding(
             "Site is served over HTTP",
             "Medium",
-            "The final adress was " + url,
+            "The final address was " + url,
             "Traffic between the visitor and the site is not encrypted.",
-            "Serve the site over HTTPS and redirect HTTP to HTTPS",
+            "Serve the site over HTTPS and redirect HTTP to HTTPS.",
         )]
     hostname = parsed.hostname
-    port= parsed.port or 443
-    try: 
-        cert, version = get_tls_details(hostname,port)
+    port = parsed.port or 443
+    try:
+        cert, version = get_tls_details(hostname, port)
     except ssl.SSLCertVerificationError as e:
         return [make_finding(
             "TLS certificate failed verification",
             "High",
-            "Python could not verify the certificate : "+ str(e.verify_message),
+            "Python could not verify the certificate: " + str(e.verify_message),
             "Browsers will show a warning, and visitors cannot be sure who they are talking to.",
-            "INstall a valid certificate from a trusted authority for this domain."
+            "Install a valid certificate from a trusted authority for this domain.",
         )]
     except OSError as e:
         return [make_finding(
             "Could not complete a TLS connection",
             "Medium",
-            "The connection failed with : "+ str(e),
+            "The connection failed with: " + str(e),
             "Sentinel could not check the certificate.",
-            "Check that the site accept HTTPS connection on port: "+ str(port)+".",
-
+            "Check that the site accepts HTTPS connections on port " + str(port) + ".",
         )]
 
     expiry_seconds = ssl.cert_time_to_seconds(cert["notAfter"])
-    days_left= int((expiry_seconds-time.time())/86400)
+    days_left = int((expiry_seconds - time.time()) / 86400)
 
-    issuer={}
+    issuer = {}
     for item in cert["issuer"]:
-        for key,value in item:
-            issuer[key]=value
-    issuer_name= issuer.get("organizationName","unkown")
+        for key, value in item:
+            issuer[key] = value
+    issuer_name = issuer.get("organizationName", "unknown")
 
-    findings=[]
-    if days_left<14:
+    findings = []
+    if days_left < 14:
         findings.append(make_finding(
             "Certificate expires very soon",
             "High",
-            "The certificate expires in " + str(days_left)+" days.",
-            "After expiry, browser will block visitors with a warning.",
-            "Renew the certificate npw, and consider automatic renewal.",
+            "The certificate expires in " + str(days_left) + " days.",
+            "After expiry, browsers will block visitors with a warning.",
+            "Renew the certificate now, and consider automatic renewal.",
         ))
-    elif days_left<30:
-         findings.append(make_finding(
+    elif days_left < 30:
+        findings.append(make_finding(
             "Certificate expires soon",
             "Medium",
             "The certificate expires in " + str(days_left) + " days.",
@@ -235,6 +256,35 @@ def check_tls(url):
         "No action needed.",
     ))
     return findings
+
+
+# ---------- HTTP to HTTPS redirect check ----------
+
+def evaluate_redirect(final_url, status_code):
+    if final_url.lower().startswith("https://"):
+        return []
+    return [make_finding(
+        "HTTP does not redirect to HTTPS",
+        "Medium",
+        "The request to the http:// address ended on " + final_url + " (status " + str(status_code) + "), not on an https:// address.",
+        "Visitors who type the plain http:// address stay on an unencrypted connection.",
+        "Redirect all http:// requests to https:// (for example with a 301 redirect).",
+    )]
+
+
+def check_http_redirect(url):
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.port not in (None, 443):
+        return []
+    try:
+        response = requests.get("http://" + parsed.hostname, timeout=10)
+    except requests.exceptions.RequestException:
+        return []
+    return evaluate_redirect(response.url, response.status_code)
+
+
+# ---------- report ----------
+
 def generate_report(url, findings, filename):
     scan_time = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -275,6 +325,7 @@ def generate_report(url, findings, filename):
     with open(filename, "w", encoding="utf-8") as file:
         file.write("\n".join(parts))
 
+
 def save_report(url, findings):
     hostname = urlparse(url).hostname
     filename = "report_" + hostname + ".html"
@@ -293,66 +344,79 @@ def print_findings(findings):
         print("Impact:", f["impact"])
         print("Fix:", f["fix"])
 
-def run_scan(url):
+
+# ---------- running a scan ----------
+
+def collect_findings(url):
     response = fetch(url)
 
     if response is None:
-        print("Could not fetch the page.")
         if url.startswith("https://"):
-            print("Checking the TLS certificate only.")
             findings = check_tls(url)
             findings.sort(key=severity_rank)
-            print_findings(findings)
-            save_report(url, findings) 
-        return
-
-    print("Status code:", response.status_code)
-    print("Final URL:", response.url)
+            return url, findings, "Could not fetch the page. Only the TLS certificate was checked."
+        return url, [], "Could not fetch the page."
 
     findings = []
     findings += check_security_headers(response.headers)
     findings += check_hsts_quality(response.headers)
     findings += check_cookies(get_cookie_lines(response))
     findings += check_tls(response.url)
+    findings += check_http_redirect(response.url)
     findings.sort(key=severity_rank)
+    return response.url, findings, None
+
+
+def run_scan(url):
+    final_url, findings, message = collect_findings(url)
+    if message:
+        print(message)
+    print("Final URL:", final_url)
     print_findings(findings)
-    save_report(response.url, findings)       
+    if findings:
+        save_report(final_url, findings)
+
+
+# ---------- input ----------
 
 def validate_url(raw):
-    raw=raw.strip()
-    if raw=="":
-        return None, " The url is empty. "
+    raw = raw.strip()
+    if raw == "":
+        return None, "The URL is empty."
     if " " in raw:
         return None, "The URL contains spaces."
-    if"://" not in raw:
-        raw= "https://"+ raw
+    if "://" not in raw:
+        raw = "https://" + raw
 
     parsed = urlparse(raw)
     if parsed.scheme not in ("http", "https"):
         return None, "Only http and https URLs are allowed."
     if not parsed.hostname:
-        return None, " The URL has no website name."
+        return None, "The URL has no website name."
     try:
         parsed.port
     except ValueError:
-        return None, " The port number is not valid."
-    return raw,None
+        return None, "The port number is not valid."
+    return raw, None
+
 
 def ask_permission(url):
-    print("Target: ",url)
-    answer =input("Do you have permission to scan this site? (yes/no): ")
+    print("Target:", url)
+    answer = input("Do you have permission to scan this site? (yes/no): ")
     return answer.strip().lower() == "yes"
 
+
 def main():
-    raw = input("Enter the website to scan:")
-    url,error= validate_url(raw)
+    raw = input("Enter the website to scan: ")
+    url, error = validate_url(raw)
     if error:
-        print("Invalidate URL : ", error)
+        print("Invalid URL:", error)
         return
     if not ask_permission(url):
-         print("Scan cancelled. Only scan sites you have permission to test.")
-         return
+        print("Scan cancelled. Only scan sites you have permission to test.")
+        return
     run_scan(url)
 
-if __name__ =="__main__":
+
+if __name__ == "__main__":
     main()

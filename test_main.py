@@ -6,7 +6,12 @@ from main import (
     validate_url,
     make_finding,
     severity_rank,
+    evaluate_redirect,
+    check_http_redirect
 )
+def issues(findings):
+    return [f["issue"] for f in findings]
+
 
 ALL_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -17,8 +22,22 @@ ALL_HEADERS = {
 }
 
 
-def issues(findings):
-    return [f["issue"] for f in findings]
+def test_redirect_to_https_is_fine():
+    assert evaluate_redirect("https://github.com/", 200) == []
+
+
+def test_staying_on_http_is_reported():
+    result = evaluate_redirect("http://example.com/", 200)
+    assert issues(result) == ["HTTP does not redirect to HTTPS"]
+
+
+def test_redirect_check_skips_http_targets():
+    assert check_http_redirect("http://localhost:8000") == []
+
+
+def test_redirect_check_skips_custom_https_port():
+    assert check_http_redirect("https://example.com:8443") == []
+
 
 
 
