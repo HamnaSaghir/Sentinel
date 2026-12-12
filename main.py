@@ -40,7 +40,7 @@ HEADER_RULES = {
 }
 
 
-# ---------- small helpers ----------
+
 
 def make_finding(issue, severity, evidence, impact, fix):
     return {
@@ -65,7 +65,7 @@ def fetch(url):
         return None
 
 
-# ---------- header checks ----------
+
 
 def check_security_headers(headers):
     findings = []
@@ -119,7 +119,6 @@ def check_hsts_quality(headers):
     return []
 
 
-# ---------- cookie checks ----------
 
 def get_cookie_lines(response):
     try:
@@ -182,7 +181,6 @@ def check_cookies(cookie_lines):
     return findings
 
 
-# ---------- TLS checks ----------
 
 def get_tls_details(hostname, port):
     context = ssl.create_default_context()
@@ -258,7 +256,6 @@ def check_tls(url):
     return findings
 
 
-# ---------- HTTP to HTTPS redirect check ----------
 
 def evaluate_redirect(final_url, status_code):
     if final_url.lower().startswith("https://"):
@@ -345,7 +342,6 @@ def print_findings(findings):
         print("Fix:", f["fix"])
 
 
-# ---------- running a scan ----------
 
 def collect_findings(url):
     response = fetch(url)
@@ -377,7 +373,6 @@ def run_scan(url):
         save_report(final_url, findings)
 
 
-# ---------- input ----------
 
 def validate_url(raw):
     raw = raw.strip()

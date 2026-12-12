@@ -1,0 +1,20 @@
+<html><head><meta charset='utf-8'><title>Sentinel report</title>
+<style>body{font-family:sans-serif;max-width:800px;margin:30px auto;padding:0 15px}
+.finding{background:#f7f7f7;padding:10px 15px;margin:15px 0}</style></head><body>
+<h1>Sentinel security report</h1>
+<p><b>Target:</b> https://expired.badssl.com<br>
+<b>Scanned:</b> 2026-12-12 18:36</p>
+<h2>Summary</h2>
+<p>0 High, 1 Medium, 0 Low, 0 Info</p>
+<h2>Findings</h2>
+<div class='finding' style='border-left:6px solid #e67e22'>
+<h3>[Medium] Could not complete a TLS connection</h3>
+<p><b>Evidence:</b> The connection failed with: [Errno 104] Connection reset by peer</p>
+<p><b>Impact:</b> Sentinel could not check the certificate.</p>
+<p><b>Fix:</b> Check that the site accepts HTTPS connections on port 443.</p>
+</div>
+<h2>Method and limits</h2><ul>
+<li>Only one address was scanned, and only with read-only requests like a browser makes.</li>
+<li>A missing header is a weakness in configuration, not proof that the site can be attacked.</li>
+<li>Severity levels are Sentinel's own rules, not an official standard.</li>
+<li>This is not a full security audit.</li></ul></body></html>
