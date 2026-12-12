@@ -91,7 +91,7 @@ the address checker
 the sorting of findings
 the HTTP and redirect rules that do not need the network
 
-The tests do not cover the parts that need the internet or files: downloading a page, the real TLS connection, the real redirect request, and writing the report. I checked those by hand. I compared the cookie finding with the browser's developer tools, and I compared the certificate issuer and expiry date with the openssl s_client command.
+The tests do not cover the parts that need the internet or files: downloading a page, the real TLS connection, the real redirect request, and writing the report. I checked those by hand. I compared the cookie finding with the browser's developer tools, and I compared the certificate issuer and expiry date with the openssl s_client command. Checked against test sites
 
 Sample report
 
@@ -106,7 +106,9 @@ The TLS check reports the version that was agreed in the connection. It does not
 It does not scan ports and does not use Nmap. It only reads what a normal browser request receives.
 A missing header is a weakness in the setup. It is not proof that the site can be attacked.
 The severity levels are my own rules, and this is not a full security audit.
+
 Background reading
+
 
 I read these papers, and they gave me ideas for the tool:
 
