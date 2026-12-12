@@ -91,7 +91,9 @@ the address checker
 the sorting of findings
 the HTTP and redirect rules that do not need the network
 
-The tests do not cover the parts that need the internet or files: downloading a page, the real TLS connection, the real redirect request, and writing the report. I checked those by hand. I compared the cookie finding with the browser's developer tools, and I compared the certificate issuer and expiry date with the openssl s_client command. Checked against test sites
+The tests do not cover the parts that need the internet or files: downloading a page, the real TLS connection, the real redirect request, and writing the report. I checked those by hand. I compared the cookie finding with the browser's developer tools, and I compared the certificate issuer and expiry date with the openssl s_client command. Checked against test sites.the self-signed and wrong-host sites give a High finding, and OpenSSL agrees that expired.badssl.com has an expired certificate.
+
+
 
 Sample report
 
